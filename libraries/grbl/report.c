@@ -451,7 +451,8 @@ void report_build_info(char *line)
     char axis_name_order[] = AXIS_NAME_SORT_ORDER;
   #endif
 
-  printPgmString(PSTR("[BOARD:RAMPS 1.4 - HotWire4X PWM-D6 - R.ILTIS]\r\n"));
+  // HOTWIRE4X_PWM_TAG ("PWM-D6" / "PWM-D8") est defini dans cpu_map.h selon la sortie de chauffe compilee.
+  printPgmString(PSTR("[BOARD:RAMPS 1.4 - HotWire4X " HOTWIRE4X_PWM_TAG " - R.ILTIS]\r\n"));
   printPgmString(PSTR("[VER:" GRBL_VERSION "." GRBL_VERSION_BUILD ":"));
   printString(line);
   report_util_feedback_line_feed();

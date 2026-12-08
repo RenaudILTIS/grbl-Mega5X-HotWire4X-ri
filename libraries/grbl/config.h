@@ -116,10 +116,16 @@
 // Spindle, laser and other PWM output
 //----------------------------------------------------------------------
 // Chose the spindle pin output :
-// SPINDLE_PWM_ON_D8  => 0-12v 16 bits PWM on RAMPS D8 (default)
+// SPINDLE_PWM_ON_D8  => 0-12v PWM on RAMPS D8 MOSFET, 8 bits 244 Hz (HotWire4X : identique a D6)
 // SPINDLE_PWM_ON_D9  => 0-12v 8 bits PWM on RAMPS D9
 // SPINDLE_PWM_ON_D6  => 0-5v 8bits PWM on RAMPS Servo 2 signal (Mega 2560 D6)
 // Uncomment the line which correspond to your hardware
+//
+// Variante "chauffe sur D8" (machines type RCKeith deja cablees sur la sortie
+// MOSFET 12V D8 du RAMPS) : commenter SPINDLE_PWM_ON_D6 et decommenter
+// SPINDLE_PWM_ON_D8 ci-dessous, puis recompiler. Rien d'autre a changer.
+// Procedure complete et note securite (E-stop) : release/README.md, section
+// "Variante D8 (chauffe sur D8 - machines type RCKeith)".
 //#define SPINDLE_PWM_ON_D8
 #define SPINDLE_PWM_ON_D6
 //#define SPINDLE_PWM_ON_D9

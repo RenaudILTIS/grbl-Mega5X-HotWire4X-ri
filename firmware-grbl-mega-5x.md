@@ -59,14 +59,18 @@ Fins de course — **un seul contact par axe**, en NC, avec `min` et `max` point
 
 > Le passage de l'axe A sur AUX-3 (D49) sépare le câblage des fins de course (AUX-3) de celui des boutons (AUX-2) et reste compatible avec les montages RcKeith existants. Valide tant que `N_AXIS = 4` : D49/D53 sont sinon les broches de l'axe 6, non compilées ici.
 
-Boutons (inchangés) — port K, connecteur **AUX-2** :
+Boutons (broches inchangées dans `cpu_map.h`) — port K, connecteur **AUX-2**, chaque bouton entre sa broche et GND :
 
-| Bouton | Fonction grbl | Broche |
-|---|---|---|
-| E-Stop | Reset (soft / abort) | A9 |
-| Pause | Feed hold | A10 |
-| Resume | Cycle start | A11 |
-| (non câblé) | Safety door | A12 |
+| Bouton | Fonction grbl | Broche | Câblage |
+|---|---|---|---|
+| **STOP** | Safety door (entrée « porte » détournée) | **A12** | recommandé |
+| Pause | Feed hold | A10 | facultatif |
+| Reprise | Cycle start | A11 | facultatif |
+| — | Reset (soft / abort) | A9 | **ne rien brancher** |
+
+> **A9 n'est pas un arrêt.** L'entrée Reset redémarre la carte et la position du fil est perdue : elle ne doit pas être câblée. Le **STOP** passe par l'entrée « porte » (A12), qui arrête la découpe en conservant la position (cf. §3). Pause et Reprise sont aussi disponibles à l'écran dans HotWire4X.
+>
+> **Le STOP n'est pas un arrêt d'urgence** : il ne coupe aucune alimentation et laisse les moteurs sous tension. La machine doit avoir un vrai arrêt d'urgence qui coupe l'alimentation des moteurs et de la chauffe, indépendant de l'Arduino.
 
 > **Polarité des boutons figée à la compilation.** Contrairement aux fins de course (inversables par `$5`), les entrées de contrôle n'ont **aucun paramètre `$`** d'inversion. Leur polarité est fixée par `INVERT_CONTROL_PIN_MASK` dans `config.h` (par défaut désactivé → boutons **NO**, actifs au niveau bas, pull-up interne). Aucune lettre de `[OPT:]` ne l'expose. Vérification du comportement réel via le champ `Pn:` du report `?` (lettres `R`=Reset, `H`=Feed hold, `S`=Cycle start, `D`=Door) : au repos, **aucune** de ces lettres ne doit apparaître ; un test guidé bouton par bouton confirme la transition appui/relâche.
 
@@ -94,7 +98,7 @@ Autres fréquences possibles (même résolution, on ne change que le prescaler d
 | **`CS42`** | **1/256** | **244 Hz** ← retenu |
 | `CS42`+`CS40` | 1/1024 | 61 Hz |
 
-> ⚠️ **Deux pièges identifiés.** (1) Le firmware contient trois blocs spindle mutuellement exclusifs (`_D8`/`_D6`/`_D9`) ; seul le bloc **D6** est compilé ici. Le distinguer du D8 par `TCCRA_INIT_MASK` : **un seul** bit WGM `(1<<WGM41)` = D6 (8 bits) ; **deux** bits `((1<<WGM40)|(1<<WGM41))` = D8 (16 bits). (2) Le commentaire d'origine « about 1.9 kHz at 1/8 prescaler » sur le bloc D6 est un copier-coller **erroné** du bloc D8 (où TOP=1024 → 1,9 kHz). Sur D6, TOP=255, donc 1/8 donnerait 7,8 kHz, pas 1,9 kHz. Commentaire corrigé dans le fichier.
+> ⚠️ **Deux pièges identifiés.** (1) Le firmware contient trois blocs spindle mutuellement exclusifs (`_D8`/`_D6`/`_D9`) ; seul le bloc **D6** est compilé par défaut. Le bloc **D8** a été aligné sur le D6 (même mode 14, TOP=ICR4=255, prescaler 1/256 → 244 Hz, 8 bits) pour la variante « chauffe sur D8 » (cf. `release/README.md`) : les deux blocs ne se distinguent plus que par la sortie, `OCR4A`/`COM4A1`/PH3 (D6) contre `OCR4C`/`COM4C1`/PH5 (D8). (2) Le commentaire d'origine « about 1.9 kHz at 1/8 prescaler » sur le bloc D6 est un copier-coller **erroné** du bloc D8 (où TOP=1024 → 1,9 kHz). Sur D6, TOP=255, donc 1/8 donnerait 7,8 kHz, pas 1,9 kHz. Commentaire corrigé dans le fichier.
 
 Vérification : `M3 S500` puis oscilloscope sur D6 → ~244 Hz.
 
@@ -115,8 +119,10 @@ Sur cette découpeuse fil chaud amateur, la mise à l'origine se fait **à la ma
 Ligne d'identification ajoutée en tête de `report_build_info()` (juste après le bloc `SORT_REPORT_BY_AXIS_NAME`, avant le `[VER:]`) :
 
 ```c
-printPgmString(PSTR("[BOARD:RAMPS 1.4 - HotWire4X PWM-D6 - R.ILTIS]\r\n"));
+printPgmString(PSTR("[BOARD:RAMPS 1.4 - HotWire4X " HOTWIRE4X_PWM_TAG " - R.ILTIS]\r\n"));
 ```
+
+`HOTWIRE4X_PWM_TAG` est défini dans chaque bloc spindle de `cpu_map.h` (`"PWM-D6"`, `"PWM-D8"`, `"PWM-D9"`) : la ligne reflète toujours la sortie de chauffe réellement compilée (`PWM-D6` par défaut, `PWM-D8` pour la variante RCKeith).
 
 Survit à `$RST=*` (contrairement à la chaîne `$I=`). Donne une signature `[BOARD:…HotWire4X…]` commune aux deux firmwares de l'écosystème (SKR Pico grblHAL + RAMPS Mega-5X).
 
@@ -134,9 +140,10 @@ Survit à `$RST=*` (contrairement à la chaîne `$I=`). Donne une signature `[BO
 | Fin de course Y | header endstop | D14 |
 | Fin de course Z | header endstop | D18 |
 | Fin de course A | **AUX-3** | D49 |
-| Bouton E-Stop | AUX-2 | A9 |
-| Bouton Pause | AUX-2 | A10 |
-| Bouton Resume | AUX-2 | A11 |
+| Bouton STOP | AUX-2 | A12 |
+| Bouton Pause (facultatif) | AUX-2 | A10 |
+| Bouton Reprise (facultatif) | AUX-2 | A11 |
+| Reset — ne rien brancher | AUX-2 | A9 |
 | PWM chauffe fil | header Servo 2 | D6 (0-5 V logique, **244 Hz**) |
 
 Contacts câblés entre Signal et masse (pull-ups internes). Mode NC retenu (`$5=1`) : fil coupé = alarme.
@@ -147,7 +154,12 @@ Contacts câblés entre Signal et masse (pull-ups internes). Mode NC retenu (`$5
 
 **Modes d'avance G93 / G94.** Aucune option de compilation : ce sont des modes du parseur g-code, **toujours disponibles**. Au boot (et après reset) le firmware est en **G94** (unités/min) ; il bascule en **G93** (inverse time) dès qu'une ligne `G93` est reçue. En G93, chaque `G1/G2/G3` doit porter un mot `F`. C'est le sender (HotWire4X) qui décide ; rien à régler dans le firmware.
 
-**Safety door (A12, non câblé).** Entrée d'interverrouillage de capot : à l'ouverture, Grbl passe en état `DOOR`, décélère, **coupe broche et coolant**, et reprend sur Cycle start une fois refermé. Comportement volontairement **inverse** du feed hold (qui, lui, laisse la chauffe active pendant la pause). Inutile sur une machine fil chaud ouverte → laissée non câblée (pull-up interne, jamais déclenchée).
+**Safety door (A12) = bouton STOP.** Entrée prévue à l'origine pour la porte du carter d'une machine-outil, utilisée ici comme STOP (parking désactivé, `PARKING_ENABLE` commenté) :
+- **appui** (« porte ouverte ») : Grbl passe en état `DOOR`, décélère puis, une fois à l'arrêt, **coupe la chauffe** (et le coolant). Les moteurs restent sous tension et la **position est conservée** (pas de reset) ;
+- **relâchement** (« porte refermée ») : la machine reste arrêtée, prête à reprendre ;
+- **Reprise** (Cycle start, bouton A11 ou commande de HotWire4X) : la chauffe est rétablie à sa valeur précédente, Grbl attend `SAFETY_DOOR_SPINDLE_DELAY` (4 s, le temps que le fil remonte en température), puis reprend le mouvement.
+
+Comportement volontairement **inverse** du feed hold (Pause), qui laisse la chauffe active pendant l'arrêt. Code : `protocol_exec_rt_suspend()` dans `protocol.c`.
 
 ---
 
