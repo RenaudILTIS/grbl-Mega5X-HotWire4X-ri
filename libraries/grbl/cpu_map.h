@@ -328,33 +328,38 @@
   //  46  OCR5A
 
   #if defined(SPINDLE_PWM_ON_D8)
-    // ===== BLOC D8 : INACTIF dans cette config (on utilise SPINDLE_PWM_ON_D6). Laisse d'origine. =====
-    // Repere : TCCRA_INIT_MASK a DEUX bits WGM ((1<<WGM40)|(1<<WGM41)), TOP=1024 (16 bits).
+    // ===== BLOC D8 : variante "chauffe sur D8" (machines type RCKeith, MOSFET 12V D8 du RAMPS). =====
+    // Signal STRICTEMENT identique au bloc D6 (8 bits, 244 Hz, memes registres de config Timer4) :
+    // seule la sortie change -> OC4C (OCR4C / COM4C1) = D8 (PH5) au lieu de OC4A = D6 (PH3).
+    // Repere : SPINDLE_OCR_REGISTER = OCR4C.
+    // NB : le bloc d'origine fra589 (Fast PWM mode 15, TOP=OCR4A=0x400, 1/8 => 16 bits ~1,95 kHz)
+    // a ete remplace pour que la variante D8 ne differe de D6 que par la broche.
 
-    // Set Timer up to use TIMER4B which is attached to Digital Pin 8 - Ramps 1.4 12v output with heat sink
-    #define SPINDLE_PWM_MAX_VALUE     1024.0 // Translates to about 1.9 kHz PWM frequency at 1/8 prescaler
+    #define SPINDLE_PWM_MAX_VALUE     255.0 // 8 bits (255 pas), comme D6.
     #ifndef SPINDLE_PWM_MIN_VALUE
       #define SPINDLE_PWM_MIN_VALUE   1   // Must be greater than zero.
     #endif
     #define SPINDLE_PWM_OFF_VALUE     0
     #define SPINDLE_PWM_RANGE         (SPINDLE_PWM_MAX_VALUE-SPINDLE_PWM_MIN_VALUE)
 
-    //Control Digital Pin 8
+    //Control Digital Pin 8 - Ramps 1.4 12v MOSFET output with heat sink
     #define SPINDLE_TCCRA_REGISTER    TCCR4A
     #define SPINDLE_TCCRB_REGISTER    TCCR4B
     #define SPINDLE_OCR_REGISTER      OCR4C
     #define SPINDLE_COMB_BIT          COM4C1
 
-    // 1/8 Prescaler, 16-bit Fast PWM mode
-    #define SPINDLE_TCCRA_INIT_MASK ((1<<WGM40) | (1<<WGM41))
-    #define SPINDLE_TCCRB_INIT_MASK ((1<<WGM42) | (1<<WGM43) | (1<<CS41))
-    #define SPINDLE_OCRA_REGISTER   OCR4A // 16-bit Fast PWM mode requires top reset value stored here.
-    #define SPINDLE_OCRA_TOP_VALUE  0x400 // PWM counter reset value. Should be the same as PWM_MAX_VALUE in hex.
+    // 1/256 Prescaler (CS42), 8-bit Fast PWM mode 14 (TOP=ICR4=0xFF) => 16e6/(256*256) = 244 Hz, comme D6.
+    #define SPINDLE_TCCRA_INIT_MASK (1<<WGM41)
+    #define SPINDLE_TCCRB_INIT_MASK ((1<<WGM42) | (1<<WGM43) | (1<<CS42))
+    #define SPINDLE_OCRA_REGISTER   ICR4 // Fast PWM mode 14 : TOP stocke dans ICR4 (OCR4A/B/C restent libres).
+    #define SPINDLE_OCRA_TOP_VALUE  0xFF // PWM counter reset value. Should be the same as PWM_MAX_VALUE in hex.
 
     // Define spindle output pins.
     #define SPINDLE_PWM_DDR   DDRH
     #define SPINDLE_PWM_PORT  PORTH
     #define SPINDLE_PWM_BIT   5 // MEGA2560 Digital Pin 8
+
+    #define HOTWIRE4X_PWM_TAG "PWM-D8" // Repris dans la ligne [BOARD:] de $I (report.c)
 
   #elif defined (SPINDLE_PWM_ON_D6)
     // ===== BLOC D6 : ACTIF dans cette config (HotWire4X). Sortie PWM logique 0-5V sur Servo 2. =====
@@ -387,6 +392,8 @@
     #define SPINDLE_PWM_PORT  PORTH
     #define SPINDLE_PWM_BIT   3 // MEGA2560 Digital Pin 6
 
+    #define HOTWIRE4X_PWM_TAG "PWM-D6" // Repris dans la ligne [BOARD:] de $I (report.c)
+
   #elif defined (SPINDLE_PWM_ON_D9)
 
     // Set Timer up to use TIMER2B which is attached to Digital Pin 9 - Ramps D9
@@ -413,6 +420,8 @@
     #define SPINDLE_PWM_DDR   DDRH
     #define SPINDLE_PWM_PORT  PORTH
     #define SPINDLE_PWM_BIT   6 // MEGA2560 Digital Pin 9
+
+    #define HOTWIRE4X_PWM_TAG "PWM-D9" // Repris dans la ligne [BOARD:] de $I (report.c)
 
   #else
     #error "You must define SPINDLE_PWM_ON_D8 or SPINDLE_PWM_ON_D6 or SPINDLE_PWM_ON_D9 in config.h!"
