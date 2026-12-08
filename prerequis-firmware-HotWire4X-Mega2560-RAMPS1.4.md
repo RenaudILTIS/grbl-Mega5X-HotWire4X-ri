@@ -25,7 +25,10 @@ Connectez la carte et envoyez la commande `$I`. La réponse doit contenir :
 [AXS:4:XYZA]
 ```
 
-Si ces lignes n'apparaissent pas (firmware standard, mauvais nombre d'axes, chauffe sur D8…),
+Avec la variante « chauffe sur D8 » (machines déjà câblées sur le bornier D8 de la RAMPS),
+la première ligne se termine par `PWM-D8` au lieu de `PWM-D6`.
+
+Si ces lignes n'apparaissent pas (firmware standard, mauvais nombre d'axes…),
 (re)flashez le firmware HotWire4X.
 
 ## Obtenir le firmware
